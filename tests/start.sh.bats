@@ -71,7 +71,7 @@ run_agent() {
     PATH="${MOCK_BIN}:${PATH}" \
     TEST_LOG="${LOG_FILE}" \
     AZP_URL="https://dev.azure.com/example" \
-    AZP_AGENT_NAME="hermetic-agent" \
+    AZP_AGENT_NAME="test-agent" \
     "$@" \
     bash -c "cd '${AGENT_ROOT}' && ./start.sh"
 }
@@ -80,7 +80,7 @@ run_agent() {
   run_agent AZP_TOKEN="pat-token"
 
   [ "$status" -eq 0 ]
-  grep -F -- "config --unattended --agent hermetic-agent --url https://dev.azure.com/example --auth PAT --token pat-token --pool Default --work _work --replace --acceptTeeEula" "${LOG_FILE}"
+  grep -F -- "config --unattended --agent test-agent --url https://dev.azure.com/example --auth PAT --token pat-token --pool Default --work _work --replace --acceptTeeEula" "${LOG_FILE}"
   grep -Fx -- "run --once" "${LOG_FILE}"
   grep -F -- "config remove --unattended --auth PAT --token pat-token" "${LOG_FILE}"
   [ ! -e "${AGENT_ROOT}/.token" ]
@@ -109,7 +109,7 @@ run_agent() {
 
   [ "$status" -eq 0 ]
   grep -F -- "az login --allow-no-subscriptions --service-principal --username client-id --password client-secret --tenant tenant-id" "${LOG_FILE}"
-  grep -F -- "config --unattended --agent hermetic-agent --url https://dev.azure.com/example --auth PAT --token entra-token" "${LOG_FILE}"
+  grep -F -- "config --unattended --agent test-agent --url https://dev.azure.com/example --auth PAT --token entra-token" "${LOG_FILE}"
 }
 
 @test "Azure Workload Identity exchanges the projected token for an Azure DevOps token" {
@@ -124,7 +124,7 @@ run_agent() {
 
   [ "$status" -eq 0 ]
   grep -F -- "az login --allow-no-subscriptions --service-principal --username client-id --tenant tenant-id --federated-token projected-token" "${LOG_FILE}"
-  grep -F -- "config --unattended --agent hermetic-agent --url https://dev.azure.com/example --auth PAT --token entra-token" "${LOG_FILE}"
+  grep -F -- "config --unattended --agent test-agent --url https://dev.azure.com/example --auth PAT --token entra-token" "${LOG_FILE}"
 }
 
 @test "unsupported authentication modes fail before network access" {

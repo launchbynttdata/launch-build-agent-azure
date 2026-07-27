@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: bats-core/bats-action@3.0.0
-      - name: Run hermetic startup-script tests
+      - name: Run isolated startup-script tests
         run: make test
 
   structure-tests:

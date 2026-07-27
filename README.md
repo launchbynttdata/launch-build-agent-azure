@@ -64,7 +64,7 @@ USER 1001:1001
 
 ## Local validation
 
-The test suite is hermetic: it does not contact Azure DevOps or require
+The startup-script tests run without contacting Azure DevOps or requiring
 credentials. Install Docker, Docker Buildx, and [Bats](https://bats-core.readthedocs.io/), then run:
 
 ```bash
@@ -78,3 +78,11 @@ To test the arm64 image on a machine with Buildx emulation configured:
 ```bash
 make check PLATFORM=linux/arm64 IMAGE=launch-build-agent-azure:arm64-test
 ```
+
+## Release automation
+
+Pull request titles are validated against Conventional Commits and receive the
+`Conventional Commit PR Title` status check. When a pull request is merged to
+`main`, Release Drafter updates a draft release and calculates the next version
+from its labels. Publish that draft release to create the version tag and
+trigger the matching versioned container image build.
