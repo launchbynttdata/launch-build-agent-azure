@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly AZP_TOKEN_RESOURCE_DEFAULT="499b84ac-1321-427f-aa17-267ca6975798"
+# https://learn.microsoft.com/en-us/rest/api/azure/devops/tokens/?view=azure-devops-rest-7.1&tabs=powershell#personal-access-tokens-pats
+readonly AZP_TOKEN_RESOURCE_DEFAULT="499b84ac-1321-427f-aa17-267ca6975798" #  Well-known resource identifier for Azure DevOps personal access tokens.
 
 print_header() {
   local lightcyan="\033[1;36m"
