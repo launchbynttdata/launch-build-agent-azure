@@ -11,7 +11,7 @@ build:
 	docker buildx build --platform "$(PLATFORM)" --load --tag "$(IMAGE)" .
 
 test:
-	$(BATS) tests/start.sh.bats
+	$(BATS) tests
 
 structure-test: build
 	docker run --rm \

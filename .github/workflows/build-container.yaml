@@ -53,6 +53,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.sha }}
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
       - name: Set up Docker Buildx
@@ -63,21 +65,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Derive image tag
+      - name: Derive image tags
         id: image
         shell: bash
         env:
+          IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/launch-build-agent-azure
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_IS_PRERELEASE: ${{ github.event.release.prerelease }}
+          GIT_SHA: ${{ github.sha }}
         run: |
-          image_id="ghcr.io/${GITHUB_REPOSITORY_OWNER}/launch-build-agent-azure"
-          image_id="${image_id,,}"
-          version="${RELEASE_TAG#v}"
-          {
-            echo 'tags<<EOF'
-            echo "${image_id}:${version}"
-            echo "${image_id}:latest"
-            echo 'EOF'
-          } >> "${GITHUB_OUTPUT}"
+          bash ./scripts/image-metadata.sh
       - name: Build and push image
         uses: docker/build-push-action@v6
         with:
@@ -85,4 +82,12 @@ jobs:
           file: ./Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.image.outputs.tags }}
+          tags: ${{ steps.image.outputs.image_tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.image.outputs.revision }}
+            org.opencontainers.image.version=${{ steps.image.outputs.version }}
+            org.opencontainers.image.created=${{ github.event.release.published_at }}
+            org.opencontainers.image.title=Azure DevOps build agent
+            org.opencontainers.image.description=Standalone Azure DevOps self-hosted agent runtime
+            org.opencontainers.image.licenses=Apache-2.0

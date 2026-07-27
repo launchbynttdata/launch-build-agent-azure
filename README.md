@@ -85,4 +85,18 @@ Pull request titles are validated against Conventional Commits and receive the
 `Conventional Commit PR Title` status check. When a pull request is merged to
 `main`, Release Drafter updates a draft release and calculates the next version
 from its labels. Publishing that draft creates the matching versioned container
-image and updates the `latest` image tag.
+image.
+
+To test a release candidate, manually create and publish a GitHub prerelease
+for a commit on `main` with a Docker-compatible SemVer tag such as
+`2.0.0-rc.1`. The prerelease checkbox and the tag suffix must agree. Publishing
+either a stable release or prerelease runs the same multi-architecture image
+build.
+
+| Release type | Image tags |
+| --- | --- |
+| Stable `2.0.0` | `2.0.0`, `2.0`, `2`, `latest`, and `sha-<12-character-commit>` |
+| Prerelease `2.0.0-rc.1` | `2.0.0-rc.1` and `sha-<12-character-commit>` |
+
+Each published image includes standard OCI source, revision, version, creation
+time, title, description, and Apache-2.0 license labels.
