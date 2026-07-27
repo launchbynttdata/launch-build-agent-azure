@@ -1,0 +1,40 @@
+schemaVersion: "2.0.0"
+
+containerRunOptions:
+  user: "1001:1001"
+
+metadataTest:
+  user: "1001:1001"
+  workdir: "/azp"
+  entrypoint: ["/azp/start.sh"]
+
+commandTests:
+  - name: "runs as the documented UID"
+    command: "id"
+    args: ["-u"]
+    expectedOutput: ["1001"]
+
+  - name: "runs as the documented GID"
+    command: "id"
+    args: ["-g"]
+    expectedOutput: ["1001"]
+
+  - name: "agent work directory is writable"
+    command: "bash"
+    args: ["-c", "touch /azp/.structure-test && rm /azp/.structure-test"]
+
+  - name: "azure CLI is installed"
+    command: "az"
+    args: ["version"]
+    expectedOutput: ["\"azure-cli\""]
+
+  - name: "required JSON utility is installed"
+    command: "jq"
+    args: ["--version"]
+    expectedOutput: ["jq-"]
+
+fileExistenceTests:
+  - name: "agent entrypoint"
+    path: "/azp/start.sh"
+    shouldExist: true
+    isExecutableBy: "any"
