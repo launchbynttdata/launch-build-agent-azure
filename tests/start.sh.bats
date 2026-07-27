@@ -9,18 +9,12 @@ setup() {
   cp "${BATS_TEST_DIRNAME}/../scripts/az-entry.sh" "${AGENT_ROOT}/start.sh"
   chmod +x "${AGENT_ROOT}/start.sh"
 
-  cat > "${MOCK_BIN}/az" <<'EOF'
-#!/usr/bin/env bash
-echo "az $*" >> "${TEST_LOG}"
-if [[ "$1 $2" == "account get-access-token" ]]; then
-  printf 'entra-token\n'
-fi
-EOF
-
-cat > "${MOCK_BIN}/curl" <<'EOF'
+  cat > "${MOCK_BIN}/curl" <<'EOF'
 #!/usr/bin/env bash
 echo "curl $*" >> "${TEST_LOG}"
-if [[ "$*" == *"packages/agent"* ]]; then
+if [[ "$*" == *"/oauth2/v2.0/token"* ]]; then
+  printf '{"access_token":"entra-token"}'
+elif [[ "$*" == *"packages/agent"* ]]; then
   printf '{"value":[{"downloadUrl":"https://example.test/agent.tar.gz"}]}'
 elif [[ "$*" == *"-X DELETE"* ]]; then
   for ((index = 1; index <= $#; index++)); do
@@ -37,12 +31,17 @@ EOF
   cat > "${MOCK_BIN}/jq" <<'EOF'
 #!/usr/bin/env bash
 echo "jq $*" >> "${TEST_LOG}"
-printf 'https://example.test/agent.tar.gz\n'
+if [[ "$*" == *".access_token"* ]]; then
+  printf 'entra-token\n'
+else
+  printf 'https://example.test/agent.tar.gz\n'
+fi
 EOF
 
   cat > "${MOCK_BIN}/tar" <<'EOF'
 #!/usr/bin/env bash
 echo "tar $*" >> "${TEST_LOG}"
+echo "umask $(umask)" >> "${TEST_LOG}"
 cat > env.sh <<'ENV'
 #!/usr/bin/env bash
 ENV
@@ -63,7 +62,7 @@ EOF
 printf 'x86_64\n'
 EOF
 
-  chmod +x "${MOCK_BIN}/az" "${MOCK_BIN}/curl" "${MOCK_BIN}/jq" "${MOCK_BIN}/tar" "${MOCK_BIN}/uname"
+  chmod +x "${MOCK_BIN}/curl" "${MOCK_BIN}/jq" "${MOCK_BIN}/tar" "${MOCK_BIN}/uname"
 }
 
 run_agent() {
@@ -73,7 +72,7 @@ run_agent() {
     AZP_URL="https://dev.azure.com/example" \
     AZP_AGENT_NAME="test-agent" \
     "$@" \
-    bash -c "cd '${AGENT_ROOT}' && ./start.sh"
+    bash -c "umask 0022; cd '${AGENT_ROOT}' && ./start.sh"
 }
 
 @test "PAT mode is the default and one-shot mode is the default" {
@@ -83,6 +82,7 @@ run_agent() {
   grep -F -- "config --unattended --agent test-agent --url https://dev.azure.com/example --auth PAT --token pat-token --pool Default --work _work --replace --acceptTeeEula" "${LOG_FILE}"
   grep -Fx -- "run --once" "${LOG_FILE}"
   grep -F -- "config remove --unattended --auth PAT --token pat-token" "${LOG_FILE}"
+  grep -Fx -- "umask 0022" "${LOG_FILE}"
   [ ! -e "${AGENT_ROOT}/.token" ]
 }
 
@@ -108,7 +108,7 @@ run_agent() {
     AZP_TENANTID=tenant-id
 
   [ "$status" -eq 0 ]
-  grep -F -- "az login --allow-no-subscriptions --service-principal --username client-id --password client-secret --tenant tenant-id" "${LOG_FILE}"
+  grep -F -- "curl --fail-with-body --silent --show-error --request POST https://login.microsoftonline.com/tenant-id/oauth2/v2.0/token --header Content-Type: application/x-www-form-urlencoded --data-urlencode client_id=client-id --data-urlencode scope=499b84ac-1321-427f-aa17-267ca6975798/.default --data-urlencode grant_type=client_credentials --data-urlencode client_secret=client-secret" "${LOG_FILE}"
   grep -F -- "config --unattended --agent test-agent --url https://dev.azure.com/example --auth PAT --token entra-token" "${LOG_FILE}"
 }
 
@@ -123,7 +123,7 @@ run_agent() {
     AZURE_TENANT_ID=tenant-id
 
   [ "$status" -eq 0 ]
-  grep -F -- "az login --allow-no-subscriptions --service-principal --username client-id --tenant tenant-id --federated-token projected-token" "${LOG_FILE}"
+  grep -F -- "curl --fail-with-body --silent --show-error --request POST https://login.microsoftonline.com/tenant-id/oauth2/v2.0/token --header Content-Type: application/x-www-form-urlencoded --data-urlencode client_id=client-id --data-urlencode scope=499b84ac-1321-427f-aa17-267ca6975798/.default --data-urlencode grant_type=client_credentials --data-urlencode client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer --data-urlencode client_assertion=projected-token" "${LOG_FILE}"
   grep -F -- "config --unattended --agent test-agent --url https://dev.azure.com/example --auth PAT --token entra-token" "${LOG_FILE}"
 }
 

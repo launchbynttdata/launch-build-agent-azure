@@ -4,9 +4,9 @@
 agent runtime. It uses Ubuntu 24.04, runs as non-root UID/GID `1001`, and
 downloads the matching Azure Pipelines agent release when the container starts.
 
-It deliberately contains only the agent runtime, Azure CLI, and the utilities
-needed to configure the agent. Images that need build tools should extend this
-image and install only the tools required for their workload.
+It deliberately contains only the agent runtime and utilities needed to
+configure the agent. Images that need build tools should extend this image and
+install only the tools required for their workload.
 
 ## Runtime configuration
 
@@ -23,11 +23,11 @@ Authentication is explicit through `AZP_AUTH_MODE`:
 | `spn` | `AZP_CLIENTID`, `AZP_CLIENTSECRET`, `AZP_TENANTID` |
 | `azure_workload` | `AZURE_FEDERATED_TOKEN_FILE`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` |
 
-The `spn` and `azure_workload` modes use Azure CLI to acquire an Azure
-DevOps-scoped Microsoft Entra token. The configured identity must be present in
-the Azure DevOps organization and have permission to manage the target agent
-pool. No cluster-specific behavior is embedded in the image; any scheduler can
-provide the applicable environment variables and token file.
+The `spn` and `azure_workload` modes acquire an Azure DevOps-scoped Microsoft
+Entra token directly from the Entra token endpoint. The configured identity must
+be present in the Azure DevOps organization and have permission to manage the
+target agent pool. No cluster-specific behavior is embedded in the image; any
+scheduler can provide the applicable environment variables and token file.
 
 `AZP_RUN_ONCE` controls the agent lifecycle and defaults to `true`:
 
@@ -39,7 +39,9 @@ provide the applicable environment variables and token file.
 Additional optional controls are `AZP_CLEANUP_TIMEOUT_SECONDS` (defaults to
 `300`) and `AZP_PLACEHOLDER_AGENT=true`. Placeholder mode registers an offline
 agent and exits without unregistering it for systems that need a pre-registered
-template agent.
+template agent. Operators running drain-sensitive pools should set
+`terminationGracePeriodSeconds` to at least the maximum expected job duration
+and keep `AZP_CLEANUP_TIMEOUT_SECONDS` in step.
 
 For Kubernetes-managed one-shot containers, set
 `AZP_RECYCLE_POD_AFTER_RUN_ONCE=true` as an additional, explicit opt-in. The

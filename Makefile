@@ -18,6 +18,6 @@ structure-test: build
 		-v /var/run/docker.sock:/var/run/docker.sock \
 		-v "$(CURDIR):/workspace:ro" \
 		"$(CONTAINER_STRUCTURE_TEST_IMAGE)" \
-		test --image "$(IMAGE)" --config /workspace/tests/container-structure-test.yaml
+		test --image "$(IMAGE)" --config /workspace/tests/container-structure-test.yml
 
 check: test structure-test

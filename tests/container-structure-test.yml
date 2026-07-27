@@ -23,10 +23,9 @@ commandTests:
     command: "bash"
     args: ["-c", "touch /azp/.structure-test && rm /azp/.structure-test"]
 
-  - name: "azure CLI is installed"
-    command: "az"
-    args: ["version"]
-    expectedOutput: ["\"azure-cli\""]
+  - name: "azure CLI is not installed"
+    command: "bash"
+    args: ["-c", "! command -v az"]
 
   - name: "required JSON utility is installed"
     command: "jq"

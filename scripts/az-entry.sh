@@ -36,6 +36,27 @@ source_azure_agent_env() {
   return "${status}"
 }
 
+acquire_entra_token() {
+  local tenant_id="$1"
+  local client_id="$2"
+  shift 2
+
+  local response
+  if ! response="$(curl --fail-with-body --silent --show-error \
+    --request POST "https://login.microsoftonline.com/${tenant_id}/oauth2/v2.0/token" \
+    --header "Content-Type: application/x-www-form-urlencoded" \
+    --data-urlencode "client_id=${client_id}" \
+    --data-urlencode "scope=${AZP_TOKEN_RESOURCE%/}/.default" \
+    --data-urlencode "grant_type=client_credentials" \
+    "$@")"; then
+    fail "failed to acquire an Azure DevOps token from Microsoft Entra"
+  fi
+
+  if ! AZP_TOKEN="$(jq -er '.access_token' <<<"${response}")"; then
+    fail "Microsoft Entra did not return an access token for Azure DevOps"
+  fi
+}
+
 cleanup() {
   if [[ ! -e ./config.sh ]]; then
     if [[ "${AZP_TOKEN_FILE_CREATED}" == "true" ]]; then
@@ -139,9 +160,8 @@ configure_authentication() {
       require_environment AZP_CLIENTSECRET
       require_environment AZP_TENANTID
       print_header "Using service principal credentials for Azure DevOps"
-      az login --allow-no-subscriptions --service-principal --username "${AZP_CLIENTID}" --password "${AZP_CLIENTSECRET}" --tenant "${AZP_TENANTID}"
-      AZP_TOKEN="$(az account get-access-token --resource "${AZP_TOKEN_RESOURCE}" --query accessToken --output tsv)"
-      az account clear >/dev/null
+      acquire_entra_token "${AZP_TENANTID}" "${AZP_CLIENTID}" \
+        --data-urlencode "client_secret=${AZP_CLIENTSECRET}"
       ;;
     azure_workload)
       [[ -z "${AZP_TOKEN_FILE:-}" ]] || fail "azure_workload authentication does not accept AZP_TOKEN_FILE; it acquires its own Azure DevOps token"
@@ -150,14 +170,9 @@ configure_authentication() {
       require_environment AZURE_TENANT_ID
       [[ -r "${AZURE_FEDERATED_TOKEN_FILE}" ]] || fail "azure_workload authentication cannot read AZURE_FEDERATED_TOKEN_FILE=${AZURE_FEDERATED_TOKEN_FILE}"
       print_header "Using Azure Workload Identity credentials for Azure DevOps"
-      az login \
-        --allow-no-subscriptions \
-        --service-principal \
-        --username "${AZURE_CLIENT_ID}" \
-        --tenant "${AZURE_TENANT_ID}" \
-        --federated-token "$(<"${AZURE_FEDERATED_TOKEN_FILE}")"
-      AZP_TOKEN="$(az account get-access-token --resource "${AZP_TOKEN_RESOURCE}" --query accessToken --output tsv)"
-      az account clear >/dev/null
+      acquire_entra_token "${AZURE_TENANT_ID}" "${AZURE_CLIENT_ID}" \
+        --data-urlencode "client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer" \
+        --data-urlencode "client_assertion=$(<"${AZURE_FEDERATED_TOKEN_FILE}")"
       ;;
     *)
       fail "unsupported AZP_AUTH_MODE=${AZP_AUTH_MODE}; expected pat, spn, or azure_workload"
@@ -175,8 +190,7 @@ configure_token_file() {
 
   [[ -n "${AZP_TOKEN:-}" ]] || fail "${AZP_AUTH_MODE} authentication did not produce an Azure DevOps token"
   AZP_TOKEN_FILE="${PWD}/.token"
-  umask 077
-  printf '%s' "${AZP_TOKEN}" > "${AZP_TOKEN_FILE}"
+  ( umask 077; printf '%s' "${AZP_TOKEN}" > "${AZP_TOKEN_FILE}" )
   AZP_TOKEN_FILE_CREATED=true
 }
 
