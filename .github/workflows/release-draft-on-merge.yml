@@ -1,0 +1,20 @@
+name: Draft Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  release-draft-on-merge:
+    name: Draft Release on Merge
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: launchbynttdata/launch-workflows/.github/workflows/reusable-release-on-merge.yml@0.16.2
+    with:
+      publish: false
+    secrets: inherit # pragma: allowlist secret
