@@ -37,7 +37,7 @@ source_azure_agent_env() {
   return "${status}"
 }
 
-acquire_entra_token() {
+request_entra_token() {
   local tenant_id="$1"
   local client_id="$2"
   shift 2
@@ -50,16 +50,18 @@ acquire_entra_token() {
     --data-urlencode "scope=${AZP_TOKEN_RESOURCE%/}/.default" \
     --data-urlencode "grant_type=client_credentials" \
     "$@")"; then
-    fail "failed to acquire an Azure DevOps token from Microsoft Entra"
+    echo "error: failed to acquire an Azure DevOps token from Microsoft Entra" >&2
+    return 1
   fi
 
-  if ! AZP_TOKEN="$(jq -er '.access_token' <<<"${response}")"; then
-    fail "Microsoft Entra did not return an access token for Azure DevOps"
+  if ! jq -er '.access_token' <<<"${response}"; then
+    echo "error: Microsoft Entra did not return an access token for Azure DevOps" >&2
+    return 1
   fi
 }
 
 cleanup() {
-  if [[ ! -e ./config.sh ]]; then
+  if [[ "${AZP_AGENT_REGISTERED}" != "true" ]]; then
     if [[ "${AZP_TOKEN_FILE_CREATED}" == "true" ]]; then
       rm -f "${AZP_TOKEN_FILE}"
     fi
@@ -161,8 +163,8 @@ configure_authentication() {
       require_environment AZP_CLIENTSECRET
       require_environment AZP_TENANTID
       print_header "Using service principal credentials for Azure DevOps"
-      acquire_entra_token "${AZP_TENANTID}" "${AZP_CLIENTID}" \
-        --data-urlencode "client_secret=${AZP_CLIENTSECRET}"
+      AZP_TOKEN="$(printf '%s' "${AZP_CLIENTSECRET}" | request_entra_token "${AZP_TENANTID}" "${AZP_CLIENTID}" \
+        --data-urlencode "client_secret@-")"
       ;;
     azure_workload)
       [[ -z "${AZP_TOKEN_FILE:-}" ]] || fail "azure_workload authentication does not accept AZP_TOKEN_FILE; it acquires its own Azure DevOps token"
@@ -171,9 +173,9 @@ configure_authentication() {
       require_environment AZURE_TENANT_ID
       [[ -r "${AZURE_FEDERATED_TOKEN_FILE}" ]] || fail "azure_workload authentication cannot read AZURE_FEDERATED_TOKEN_FILE=${AZURE_FEDERATED_TOKEN_FILE}"
       print_header "Using Azure Workload Identity credentials for Azure DevOps"
-      acquire_entra_token "${AZURE_TENANT_ID}" "${AZURE_CLIENT_ID}" \
+      AZP_TOKEN="$(request_entra_token "${AZURE_TENANT_ID}" "${AZURE_CLIENT_ID}" \
         --data-urlencode "client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer" \
-        --data-urlencode "client_assertion=$(<"${AZURE_FEDERATED_TOKEN_FILE}")"
+        --data-urlencode "client_assertion=$(<"${AZURE_FEDERATED_TOKEN_FILE}")")"
       ;;
     *)
       fail "unsupported AZP_AUTH_MODE=${AZP_AUTH_MODE}; expected pat, spn, or azure_workload"
@@ -207,6 +209,7 @@ configure_agent_architecture() {
 AZP_AUTH_MODE="${AZP_AUTH_MODE:-pat}"
 AZP_TOKEN_RESOURCE="${AZP_TOKEN_RESOURCE:-${AZP_TOKEN_RESOURCE_DEFAULT}}"
 AZP_TOKEN_FILE_CREATED=false
+AZP_AGENT_REGISTERED=false
 
 configure_url
 configure_authentication
@@ -248,6 +251,7 @@ run_azure_agent_command ./config.sh --unattended \
   --work "${AZP_WORK:-_work}" \
   --replace \
   --acceptTeeEula
+AZP_AGENT_REGISTERED=true
 
 if [[ "${AZP_PLACEHOLDER_AGENT:-false}" == "true" ]]; then
   print_header "Azure Pipelines placeholder agent ${AZP_AGENT_NAME:-$(hostname)} registered. Exiting without unregistering."

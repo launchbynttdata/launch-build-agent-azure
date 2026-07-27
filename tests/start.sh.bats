@@ -13,6 +13,9 @@ setup() {
 #!/usr/bin/env bash
 echo "curl $*" >> "${TEST_LOG}"
 if [[ "$*" == *"/oauth2/v2.0/token"* ]]; then
+  if [[ "$*" == *"client_secret@-"* ]] && [[ "$(cat)" != "client-secret" ]]; then
+    exit 1
+  fi
   printf '{"access_token":"entra-token"}'
 elif [[ "$*" == *"packages/agent"* ]]; then
   printf '{"value":[{"downloadUrl":"https://example.test/agent.tar.gz"}]}'
@@ -48,6 +51,7 @@ ENV
 cat > config.sh <<'CONFIG'
 #!/usr/bin/env bash
 echo "config $*" >> "${TEST_LOG}"
+exit "${CONFIG_EXIT_CODE:-0}"
 CONFIG
 cat > run.sh <<'RUN'
 #!/usr/bin/env bash
@@ -108,8 +112,19 @@ run_agent() {
     AZP_TENANTID=tenant-id
 
   [ "$status" -eq 0 ]
-  grep -F -- "curl --fail-with-body --silent --show-error --request POST https://login.microsoftonline.com/tenant-id/oauth2/v2.0/token --header Content-Type: application/x-www-form-urlencoded --data-urlencode client_id=client-id --data-urlencode scope=499b84ac-1321-427f-aa17-267ca6975798/.default --data-urlencode grant_type=client_credentials --data-urlencode client_secret=client-secret" "${LOG_FILE}"
+  grep -F -- "curl --fail-with-body --silent --show-error --request POST https://login.microsoftonline.com/tenant-id/oauth2/v2.0/token --header Content-Type: application/x-www-form-urlencoded --data-urlencode client_id=client-id --data-urlencode scope=499b84ac-1321-427f-aa17-267ca6975798/.default --data-urlencode grant_type=client_credentials --data-urlencode client_secret@-" "${LOG_FILE}"
+  ! grep -F -- "client_secret=client-secret" "${LOG_FILE}"
   grep -F -- "config --unattended --agent test-agent --url https://dev.azure.com/example --auth PAT --token entra-token" "${LOG_FILE}"
+}
+
+@test "registration failure does not attempt agent removal" {
+  run_agent \
+    AZP_TOKEN="pat-token" \
+    CONFIG_EXIT_CODE=1 \
+    AZP_CLEANUP_TIMEOUT_SECONDS=0
+
+  [ "$status" -ne 0 ]
+  ! grep -q -- "config remove" "${LOG_FILE}"
 }
 
 @test "Azure Workload Identity exchanges the projected token for an Azure DevOps token" {
