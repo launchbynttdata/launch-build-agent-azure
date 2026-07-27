@@ -84,5 +84,5 @@ make check PLATFORM=linux/arm64 IMAGE=launch-build-agent-azure:arm64-test
 Pull request titles are validated against Conventional Commits and receive the
 `Conventional Commit PR Title` status check. When a pull request is merged to
 `main`, Release Drafter updates a draft release and calculates the next version
-from its labels. Publish that draft release to create the version tag and
-trigger the matching versioned container image build.
+from its labels. Publishing that draft creates the matching versioned container
+image and updates the `latest` image tag.

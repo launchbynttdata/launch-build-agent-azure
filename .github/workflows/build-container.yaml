@@ -4,9 +4,10 @@ on:
   pull_request:
   push:
     branches:
-      - "**"
-    tags:
-      - "**"
+      - main
+  release:
+    types:
+      - published
 
 permissions:
   contents: read
@@ -44,7 +45,7 @@ jobs:
 
   publish:
     name: Publish multi-architecture image
-    if: github.event_name == 'push'
+    if: github.event_name == 'release'
     needs: structure-tests
     runs-on: ubuntu-latest
     permissions:
@@ -65,20 +66,18 @@ jobs:
       - name: Derive image tag
         id: image
         shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           image_id="ghcr.io/${GITHUB_REPOSITORY_OWNER}/launch-build-agent-azure"
           image_id="${image_id,,}"
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            version="${GITHUB_REF#refs/tags/}"
-            version="${version#v}"
-          elif [[ "${GITHUB_REF}" == refs/heads/main ]]; then
-            version="latest"
-          else
-            version="${GITHUB_REF#refs/heads/}"
-            version="${version//\//-}"
-            version="${version//!/-breaking}"
-          fi
-          printf 'image=%s:%s\n' "${image_id}" "${version}" >> "${GITHUB_OUTPUT}"
+          version="${RELEASE_TAG#v}"
+          {
+            echo 'tags<<EOF'
+            echo "${image_id}:${version}"
+            echo "${image_id}:latest"
+            echo 'EOF'
+          } >> "${GITHUB_OUTPUT}"
       - name: Build and push image
         uses: docker/build-push-action@v6
         with:
@@ -86,4 +85,4 @@ jobs:
           file: ./Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.image.outputs.image }}
+          tags: ${{ steps.image.outputs.tags }}
