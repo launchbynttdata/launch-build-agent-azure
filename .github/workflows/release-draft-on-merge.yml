@@ -14,7 +14,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: launchbynttdata/launch-workflows/.github/workflows/reusable-release-on-merge.yml@0.16.2
+    uses: launchbynttdata/launch-workflows/.github/workflows/reusable-release-on-merge.yml@0.17.0
     with:
       publish: false
     secrets: inherit # pragma: allowlist secret
